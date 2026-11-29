@@ -175,6 +175,7 @@
       makemkv
       redumper
       sops
+      dig
 
     ];
   };
