@@ -17,6 +17,7 @@
       }
     ];
   };
+  security.pam.mount.enable = true;
   users.users.user = {
     isNormalUser = true;
     linger = true; # Allow starting systemd user units at boot before login.
@@ -24,6 +25,7 @@
     pamMount = {
       # Example: <volume user="test" fstype="tmpfs" mountpoint="/home/test" options="size=10M,uid=%(USER),mode=0700" />
       fstype = "tmpfs";
+      path = "tmpfs";
       mountpoint = "~/.cache";
       options = "uid=%(USER),mode=0755";
     };
