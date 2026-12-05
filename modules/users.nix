@@ -88,6 +88,7 @@
       kdePackages.kcalc
       kdePackages.flatpak-kcm
       kdePackages.filelight
+      kdePackages.kleopatra
 ##      kdePackages.full
 #      kdePackages.ffmpegthumbs
 #      kdePackages.bluedevil
