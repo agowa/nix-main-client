@@ -10,3 +10,7 @@
 	path = nixpkgs/nixos-unstable
 	url = ../nixpkgs
 	branch = nixos-unstable
+[submodule "nixpkgs/nixos-26.11"]
+	path = nixpkgs/nixos-26.11
+	url = ../nixpkgs
+	branch = nixos-26.11
