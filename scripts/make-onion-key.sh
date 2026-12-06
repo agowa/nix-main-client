@@ -89,7 +89,7 @@ TOR="${TOR_BIN:-}"
 if [ -z "$TOR" ]; then
   echo "getting tor from the pinned nixpkgs ..." >&2
   TOR="$(nix build --impure --no-link --print-out-paths \
-           --expr "(import $REPO_ROOT/nixpkgs/nixos-26.05 {}).tor")/bin/tor"
+           --expr "(import $REPO_ROOT/nixpkgs/nixos-26.11 {}).tor")/bin/tor"
 fi
 
 cat > "$TMP/torrc" <<TORRC

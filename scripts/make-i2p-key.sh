@@ -76,7 +76,7 @@ TOOLS="${I2P_TOOLS_BIN:-}"
 if [ -z "$TOOLS" ]; then
   echo "getting i2pd-tools from the pinned nixpkgs ..." >&2
   TOOLS="$(nix build --impure --no-link --print-out-paths \
-             --expr "(import $REPO_ROOT/nixpkgs/nixos-26.05 {}).i2pd-tools")"
+             --expr "(import $REPO_ROOT/nixpkgs/nixos-26.11 {}).i2pd-tools")"
 fi
 KEYGEN="$TOOLS/bin/keygen"; KEYINFO="$TOOLS/bin/keyinfo"
 [ -x "$KEYGEN" ] && [ -x "$KEYINFO" ] || die "keygen and keyinfo are not in $TOOLS/bin"
@@ -120,7 +120,7 @@ if [ "$MODE" != record ]; then
   if [ -z "$I2PD" ]; then
     echo "getting i2pd from the pinned nixpkgs, to check that it accepts this keyset ..." >&2
     I2PD="$(nix build --impure --no-link --print-out-paths \
-              --expr "(import $REPO_ROOT/nixpkgs/nixos-26.05 {}).i2pd")/bin/i2pd"
+              --expr "(import $REPO_ROOT/nixpkgs/nixos-26.11 {}).i2pd")/bin/i2pd"
   fi
   BEFORE_SHA="$(sha256sum < "$KEY")"
 

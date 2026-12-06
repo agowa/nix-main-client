@@ -159,7 +159,7 @@ sudo nft list ruleset | grep -E 'dport|pkttype|igmp'   # effective rules on the 
 ss -Htulnp                                             # actual sockets and their owners
 ```
 
-The bind columns were derived from `modules/*.nix` plus the module defaults of the pinned nixpkgs (`nixpkgs/nixos-26.05`) and cross-checked with `nix eval`. For programs that run in the user session — BiglyBT, Steam, aria2 — `ss -Htulnp` on PC-001 is the final word, since their sockets depend on the applications' own settings. The `IPv4 wildcard only`, `dual-stack` and *dynamic* port notes above come from that comparison rather than from the configuration itself.
+The bind columns were derived from `modules/*.nix` plus the module defaults of the pinned nixpkgs (`nixpkgs/nixos-26.11`) and cross-checked with `nix eval`. For programs that run in the user session — BiglyBT, Steam, aria2 — `ss -Htulnp` on PC-001 is the final word, since their sockets depend on the applications' own settings. The `IPv4 wildcard only`, `dual-stack` and *dynamic* port notes above come from that comparison rather than from the configuration itself.
 
 ## Secrets
 
