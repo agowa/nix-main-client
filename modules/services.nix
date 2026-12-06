@@ -26,9 +26,9 @@ let
 
   jellyfin-ffmpeg-overlay = (final: prev: {
     jellyfin-ffmpeg = prev.jellyfin-ffmpeg.override {
-      # Exact version depends on jellyfin-ffmpeg package
-      # In 24.11 it's ffmpeg_7-full
-      ffmpeg_7-full = prev.ffmpeg_7-full.override {
+      # The name of the ffmpeg argument follows jellyfin-ffmpeg's own pin: ffmpeg_7-full up to
+      # nixos-26.05, ffmpeg_8-full from 26.11 (jellyfin-ffmpeg 8.1.3-2).
+      ffmpeg_8-full = prev.ffmpeg_8-full.override {
         withMfx = false; # Older media driver
         withVpl = true;  # New driver for Arc GPUs
         withUnfree = true;
