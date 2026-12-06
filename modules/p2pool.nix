@@ -9,7 +9,7 @@
 #
 # Miners connect to p2pool's stratum server on TCP 3333 - open to the network on purpose,
 # e.g. xmrig --url PC-001:3333 (payouts always go to the wallet configured here).
-{ config, lib, pkgs, inputs, ... }:
+{ config, lib, pkgs, ... }:
 
 let
   cfg = config.services.p2pool;
@@ -31,14 +31,6 @@ let
   announceI2P = destinationKeysPinned && config.services.monero.enable;
 in
 {
-  # services.p2pool does not exist in the pinned nixpkgs (nixos-26.05 ships the p2pool
-  # *package* but no module), so the upstream module is imported from the nixos-unstable
-  # input this flake already carries for unifi. It only declares options and one unit, and
-  # cfg.package still resolves to pkgs.p2pool of the system's own nixpkgs - i.e. we run the
-  # pinned program with a newer wrapper around it. Drop this import once nixos-26.05 has
-  # services.p2pool itself.
-  imports = [ (inputs.nixos-unstable + /nixos/modules/services/networking/p2pool.nix) ];
-
   # Only while p2pool runs - see installOnionIdentity in modules/tor.nix for why a secret that no
   # service reads still has to be decryptable, and modules/vm.nix for who turns this off.
   sops.secrets."p2pool/wallet_address" = lib.mkIf cfg.enable {
