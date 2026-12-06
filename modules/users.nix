@@ -1,5 +1,28 @@
 { config, lib, pkgs, inputs, ... }:
 
+let
+  # fastmcp cannot build against 26.11's mcp: its import smoke test dies on "cannot import name
+  # 'McpError' from 'mcp.shared.exceptions'", because mcp 2 renamed that to MCPError - which is why
+  # nixpkgs marks python3Packages.fastmcp-slim broken, in nixos-unstable as well. This one
+  # environment therefore keeps coming from the nixos-26.05 mirror this repo still carries, so LM
+  # Studio's MCP support survives the upgrade unchanged. Move it back to pkgs.python3 once nixpkgs
+  # ships an mcp-2-compatible fastmcp.
+  nixos-26-05 = import inputs.nixos-26-05 { system = pkgs.stdenv.hostPlatform.system; };
+
+  lmstudioMcpPython = nixos-26-05.python3.withPackages (ps: [
+    # nixpkgs runs fastmcp's own test suite while building it, and three tests in
+    # tests/server/providers/proxy/test_stateful_proxy_client.py abort with a RuntimeError about
+    # exiting an anyio cancel scope that belongs to another task. That only happens inside the Nix
+    # sandbox, but it fails the entire system build, so skip just this test module and keep all
+    # other checks. Re-check on every fastmcp bump: the pytest hook fails when this path stops
+    # matching anything.
+    (ps.fastmcp.overridePythonAttrs (prev: {
+      disabledTestPaths = prev.disabledTestPaths or [ ] ++ [
+        "tests/server/providers/proxy/test_stateful_proxy_client.py"
+      ];
+    }))
+  ]);
+in
 {
   # Define a user account. Don't forget to set a password with ‘passwd’.
 #  users.mutableUsers = false; # Overwrite all changes to users from outside of the nix configuration. Including passwords.
@@ -154,18 +177,7 @@
           wrapProgram $out/bin/lm-studio \
             --prefix PATH : ${pkgs.lib.makeBinPath [
               pkgs.uv
-              # nixpkgs runs fastmcp's own test suite while building it, and three tests
-              # in tests/server/providers/proxy/test_stateful_proxy_client.py abort with a
-              # RuntimeError about exiting an anyio cancel scope that belongs to another
-              # task. That only happens inside the Nix sandbox, but it fails the entire
-              # system build, so skip just this test module and keep all other checks.
-              (pkgs.python3.withPackages (ps: [
-                (ps.fastmcp.overridePythonAttrs (prev: {
-                  disabledTestPaths = prev.disabledTestPaths or [ ] ++ [
-                    "tests/server/providers/proxy/test_stateful_proxy_client.py"
-                  ];
-                }))
-              ]))
+              lmstudioMcpPython
             ]}
         '';
       })
