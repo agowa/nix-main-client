@@ -4,7 +4,6 @@
   # Bootloader.
   boot.loader.systemd-boot.enable = true;
   boot.loader.efi.canTouchEfiVariables = true;
-  boot.initrd.systemd.enable = true;
 
   boot.kernel.sysctl."vm.max_map_count" = 2147483647;
   boot.kernel.sysctl."vm.swappiness" = 100;
