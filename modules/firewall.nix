@@ -10,7 +10,7 @@
   networking.firewall.allowedUDPPortRanges = [
   ] ++ config.services.aria2.settings.listen-port; # cannot use services.aria2.openFirewall as we're only using ad-hoc aria2 instead of service.
   networking.firewall.allowedUDPPorts = [
-    config.services.i2pd.port
+    config.services.i2pd.settings.port
 #    5353 # mDNS
     5350 # NAT-PMP
     # <BiglyBT>
@@ -23,7 +23,7 @@
     # </BiglyBT>
   ];
   networking.firewall.allowedTCPPorts = [
-    config.services.i2pd.port
+    config.services.i2pd.settings.port
     18080 # monerod
     18089 # monerod restricted RPC (public node)
     37888 # p2pool P2P (mini sidechain, port pinned in modules/p2pool.nix)

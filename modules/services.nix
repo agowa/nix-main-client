@@ -159,7 +159,7 @@ in {
       # caps the outbound connections per network (monerod's own default is unlimited); noise
       # padding stays on, i.e. no fourth ",disable_noise" field.
       tx-proxy=tor,${config.services.tor.client.socksListenAddress.addr}:${toString config.services.tor.client.socksListenAddress.port},16
-      tx-proxy=i2p,${config.services.i2pd.proto.socksProxy.address}:${toString config.services.i2pd.proto.socksProxy.port},16
+      tx-proxy=i2p,${config.services.i2pd.settings.socksproxy.address}:${toString config.services.i2pd.settings.socksproxy.port},16
 
       # anonymous-inbound=<hidden address>,127.0.0.1:<port> belongs here as well (with a port for
       # Tor, without one for I2P - see moneroAnonymousInbound), but the two addresses identify this

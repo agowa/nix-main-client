@@ -36,6 +36,18 @@ let
   # p2pool's sidechain P2P port, pinned in modules/p2pool.nix for the same reason as its stratum
   # port: so that a change there cannot quietly leave these tunnels pointing at nothing.
   p2poolP2pPort = 37888;
+  # What the 26.05 module wrote into every tunnel from its own option defaults. tunnels are
+  # free-form now, so only what this file names reaches tunnels.conf; i2pd documents no per-tunnel
+  # default for these, and they decide this destination's anonymity profile (hop count, tunnel
+  # count) rather than anything cosmetic, so they stay spelled out.
+  tunnelDefaults = {
+    inbound.length = 3;
+    inbound.quantity = 5;
+    outbound.length = 3;
+    outbound.quantity = 5;
+    crypto.tagstosend = 40;
+  };
+
 in {
   # `format = "binary"` is what makes this work at all: sops-nix then decrypts the whole file and
   # writes it out verbatim instead of extracting a string value from a YAML document - necessary,
@@ -64,25 +76,81 @@ in {
 
   services.i2pd = {
     enable = true;
-    yggdrasil.enable = false;
-#  websocket.enable = true;
-    upnp.enable = true;
-    reseed.verify = false;
-    reseed.file = "${../i2pseeds.su3}"; # wget --user-agent="Wget/1.11.4" https://reseed.stormycloud.org/i2pseeds.su3
-    proto.socksProxy.enable = true;
-    proto.i2cp.enable = true;
-    proto.i2pControl.enable = true;
-    proto.http.enable = true; # WebUI
-    port = 19410;
-    enableIPv6 = true;
-    enableIPv4 = true;
-    ntcp2 = {
-      enable = true;
-      published = true;
+
+    # What the router itself is told, in i2pd's own words: 26.11 refactored this module to RFC42, so
+    # these are `i2pd.conf` keys instead of nixpkgs' old flat options - a section becomes a nested
+    # attribute (`upnp.enabled` for `[upnp] enabled`) and dotted keys stay as they are, see
+    # <https://docs.i2pd.website/en/latest/user-guide/configuration/#available-options>.
+
+    # The values are the ones this file set under 26.05, plus six that look like defaults but are
+    # not: the old module wrote its own loglevel, netid, limits.transittunnels,
+    # precomputation.elgamal, ssu2.published and addressbook subscriptions into i2pd.conf, and i2pd
+    # differs on every one of them (it logs more, publishes SSU2, allows 10000 transit tunnels, skips
+    # the ElGamal tables and subscribes to nothing). Omitted here they would change how this router
+    # behaves while looking like a clean migration.
+
+    settings = {
+      port = 19410;
+      ipv4 = true;
+      ipv6 = true;
+
+      loglevel = "error"; # i2pd's own default logs a lot more
+      netid = 2; # main I2P
+      limits.transittunnels = 2500;
+      precomputation.elgamal = true;
+      ssu2.published = false; # no incoming SSU2, as before
+
+      exploratory.inbound.length = 3;
+      exploratory.inbound.quantity = 5;
+      exploratory.outbound.length = 3;
+      exploratory.outbound.quantity = 5;
+
+      addressbook.defaulturl = "http://joajgazyztfssty4w2on5oaqksz6tqoxbduy553y34mf4byv6gpq.b32.i2p/export/alive-hosts.txt";
+      addressbook.subscriptions = [
+        "http://inr.i2p/export/alive-hosts.txt"
+        "http://i2p-projekt.i2p/hosts.txt"
+        "http://stats.i2p/cgi-bin/newhosts.txt"
+      ];
+
+      ntcp2.enabled = true;
+      ntcp2.published = true;
+#     ssu2.enabled = true;   # already i2pd's default, unlike the one below
+#     ssu2.published = true;
+
+      upnp.enabled = true;
+      meshnets.yggdrasil = false;
+
+      reseed.verify = false;
+      reseed.file = "${../i2pseeds.su3}"; # wget --user-agent="Wget/1.11.4" https://reseed.stormycloud.org/i2pseeds.su3
+
+      # Client-facing endpoints, with the bind addresses, ports and key files the old module filled
+      # in from its own defaults - `keys` in particular decides which local destination a proxy
+      # presents, so leaving it out would hand i2pd a free choice.
+      http.enabled = true; # WebUI
+      http.address = "127.0.0.1";
+      http.port = 7070;
+#     websockets.enabled = false;
+      httpproxy.enabled = true;
+      httpproxy.address = "127.0.0.1";
+      httpproxy.port = 4444;
+      httpproxy.keys = "httpproxy-keys.dat";
+      socksproxy.enabled = true;
+      socksproxy.address = "127.0.0.1";
+      socksproxy.port = 4447;
+      socksproxy.keys = "socksproxy-keys.dat";
+      # Inherited from the old module's defaults: a SOCKS out-proxy pointing at this machine's own
+      # HTTP proxy, switched off again. Kept so that nothing changes here; delete all three lines if
+      # it was never wanted, which is what i2pd's own defaults would give.
+      socksproxy.outproxy = "127.0.0.1";
+      socksproxy.outproxyport = 4444;
+      socksproxy."outproxy.enabled" = false;
+      i2cp.enabled = true;
+      i2cp.address = "127.0.0.1";
+      i2cp.port = 7654;
+      i2pcontrol.enabled = true;
+      i2pcontrol.address = "127.0.0.1";
+      i2pcontrol.port = 7650;
     };
-#    ssu2.enable = true;
-#    ssu2.published = true;
-    proto.httpProxy.enable = true;
 
     # This node's Monero side on I2P - the counterpart of the onion service in modules/tor.nix and
     # built the same way as https://docs.getmonero.org/running-node/monerod-tori2p/#i2p describes
@@ -97,10 +165,10 @@ in {
     # Like tor this needs no firewall exception: i2pd is already connected to the network and only
     # publishes a destination, and each service binds its own target port on loopback.
     #
-    # Why the tunnels use different `inPort` values: monerod's i2p addresses carry no port at all
+    # Why the tunnels use different `inport` values: monerod's i2p addresses carry no port at all
     # (i2p_address::port() in the monero tree is a constant 1), so a peer relaying a transaction to
     # this node dials destination port 1 and i2pd delivers it to the destination's *default* streaming
-    # endpoint - which is what a server tunnel with `inPort = 0` attaches to (ClientDestination::
+    # endpoint - which is what a server tunnel with `inport = 0` attaches to (ClientDestination::
     # HandleDataMessage falls back to the default when no port matches). Everything else keeps an
     # explicit inport, so wallet connections to :18089 and p2pool's peers match theirs exactly and
     # never end up at the monerod P2P tunnel. This is also why the docs show `inport = 0` for the node
@@ -115,46 +183,45 @@ in {
     # modules/p2pool.nix passes to --i2p-address. scripts/make-i2p-key.sh writes both halves at once;
     # on a machine that already runs this config the name can also be read off afterwards with
     #   journalctl -u i2pd | grep 'Local address'      or   http://127.0.0.1:7070/?page=i2p_tunnels
-    inTunnels."monerod-p2p" = {
-      # The module writes every tunnel it is given - its collector only checks for a port and an
-      # address and ignores this flag, whose default is false. Set anyway, so that the tunnel
-      # cannot quietly disappear if upstream ever starts honouring it.
-      enable = true;
+    #
+    # These are `serverTunnels`, what 26.05 called inTunnels (the module renames the old name for
+    # now). They are free-form: every attribute here is written to tunnels.conf as-is, which is also
+    # why no per-tunnel `enable` flag survives - under 26.05 that flag was an option the generator
+    # ignored, and here it would end up in the file as a key i2pd has never heard of.
 
+    serverTunnels."monerod-p2p" = {
       type = "server"; # raw TCP; the monero P2P protocol passes through untouched
 
       # Where i2pd forwards to locally: monerod's anonymous-inbound listener for I2P, which it
       # binds on loopback because modules/services.nix names 127.0.0.1:18085.
-      address = "127.0.0.1";
+      host = "127.0.0.1";
       port = 18085;
 
       # 0 = attach to the destination's default streaming endpoint, which is where monerod's
       # peers end up because their address format has no I2P-side port (see above). Pinning this
       # to 18085 instead would make inbound P2P silently unreachable.
-      inPort = 0;
+      inport = 0;
 
       # Relative to /var/lib/i2pd. Shared with every tunnel below, so all these ports live on one
       # destination - spelled out because this file *is* the identity.
       keys = keysFileName;
-    };
+    } // tunnelDefaults;
 
-    inTunnels."monerod-rpc" = {
-      enable = true;
-
+    serverTunnels."monerod-rpc" = {
       type = "server"; # raw TCP, so JSON-RPC passes through without HTTP rewriting
 
       # monerod's restricted RPC (rpc-restricted-bind-ip=0.0.0.0 also answers on loopback), the
       # endpoint that is already there for public-node duty - only the *restricted* subset of RPC
       # methods, never the unauthenticated full one on 18081.
-      address = "127.0.0.1";
+      host = "127.0.0.1";
       port = 18089;
 
       # Wallets dial <b32>.b32.i2p:18089 (same number as on clearnet); an exact inport keeps this
       # apart from the P2P tunnel above, which sits on the default endpoint.
-      inPort = 18089;
+      inport = 18089;
 
       keys = keysFileName; # same destination as monerod-p2p above
-    };
+    } // tunnelDefaults;
 
     # p2pool's sidechain P2P, published under the port p2pool *names in its announcement* rather than
     # under its local one: DEFAULT_P2P_PORT_I2P in p2pool's src/p2p_server.h is a hard-coded 28723
@@ -163,37 +230,35 @@ in {
     # clearnet number instead would leave every announcement pointing at a port nothing answers on
     # here - and unlike monerod, p2pool does put a port in its addresses, which is why this tunnel
     # cannot sit on the default endpoint.
-    inTunnels."p2pool-p2p" = {
-      enable = true;
 
+    serverTunnels."p2pool-p2p" = {
       type = "server"; # raw TCP; p2pool's sidechain protocol passes through untouched
 
-      address = "127.0.0.1"; # p2pool's --p2p listener, see modules/p2pool.nix
-      port = p2poolP2pPort;  # mini sidechain default; pinned there so it cannot drift
+      host = "127.0.0.1"; # p2pool's --p2p listener, see modules/p2pool.nix
+      port = p2poolP2pPort; # mini sidechain default; pinned there so it cannot drift
 
-      inPort = 28723;        # DEFAULT_P2P_PORT_I2P, the port peers dial
+      inport = 28723; # DEFAULT_P2P_PORT_I2P, the port peers dial
 
-      keys = keysFileName;   # same destination as monerod-p2p above
-    };
+      keys = keysFileName; # same destination as monerod-p2p above
+    } // tunnelDefaults;
 
     # Stratum for miners reaching this pool over I2P instead of over the LAN/clearnet socket. Same
     # endpoint as modules/p2pool.nix pins for Tor's 3333 mapping and the same lack of authentication -
     # a stratum client can only point hashrate at the wallet configured there, which is already
     # reachable from outside on TCP 3333 and merely gains an anonymity-preserving way in here. Delete
     # this tunnel to keep the destination to sidechain P2P; p2pool announces that either way.
-    inTunnels."p2pool-stratum" = {
-      enable = true;
 
+    serverTunnels."p2pool-stratum" = {
       type = "server"; # raw TCP, so stratum (and its HTTP) passes through untouched
 
-      address = "127.0.0.1"; # p2pool's --stratum listener, also pinned in modules/p2pool.nix
+      host = "127.0.0.1"; # p2pool's --stratum listener, also pinned in modules/p2pool.nix
       port = 3333;
 
       # Miners dial <b32>.b32.i2p:3333, the number they use on clearnet too. Needs its own inport for
       # the same reason as monerod-rpc: only one tunnel per destination can sit on the default one.
-      inPort = 3333;
+      inport = 3333;
 
       keys = keysFileName; # same destination as monerod-p2p above
-    };
+    } // tunnelDefaults;
   };
 }
