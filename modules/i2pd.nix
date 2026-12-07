@@ -125,11 +125,12 @@ in {
       exploratory.outbound.length = 3;
       exploratory.outbound.quantity = 5;
 
-      addressbook.defaulturl = "http://joajgazyztfssty4w2on5oaqksz6tqoxbduy553y34mf4byv6gpq.b32.i2p/export/alive-hosts.txt";
+      addressbook.defaulturl = "http://shx5vqsw7usdaunyzr2qmes2fq37oumybpudrd4jjj4e4vk4uusa.b32.i2p/hosts.txt";
       addressbook.subscriptions = [
-        "http://inr.i2p/export/alive-hosts.txt"
-        "http://i2p-projekt.i2p/hosts.txt"
+        "http://reg.i2p/hosts.txt"
+        "http://identiguy.i2p/hosts.txt"
         "http://stats.i2p/cgi-bin/newhosts.txt"
+        "http://i2p-projekt.i2p/hosts.txt"
       ];
 
       ntcp2.enabled = true;
@@ -153,11 +154,9 @@ in {
       httpproxy.enabled = true;
       httpproxy.address = "127.0.0.1";
       httpproxy.port = 4444;
-      httpproxy.keys = "httpproxy-keys.dat";
       socksproxy.enabled = true;
       socksproxy.address = "127.0.0.1";
       socksproxy.port = 4447;
-      socksproxy.keys = "socksproxy-keys.dat";
       # Inherited from the old module's defaults: a SOCKS out-proxy pointing at this machine's own
       # HTTP proxy, switched off again. Kept so that nothing changes here; delete all three lines if
       # it was never wanted, which is what i2pd's own defaults would give.
