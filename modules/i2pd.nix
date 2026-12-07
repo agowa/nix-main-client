@@ -49,14 +49,14 @@ let
   };
 
 in {
-  # i2pd runs as a dynamic user from nixpkgs 26.11 on: the module sets DynamicUser and ids.uids.i2pd
-  # was dropped ("dynamically allocated as of 2026-08-07"). This host cannot follow, because the
-  # destination key below is installed by sops-nix - which writes a file and chowns it to an account
-  # that has to exist while activation runs, having no way to hand a unit a credential for a uid that
-  # is only picked when it starts - and because /var/lib/i2pd holds that key material, whose owner
-  # must not change from boot to boot. So the static account 26.05 created comes back under the same
-  # name and the id nixpkgs reserved for i2pd until then; modules/services.nix does the same for
-  # monero, which reads its secrets the same way.
+  # The destination key below is installed by sops-nix, which writes a file and chowns it to an
+  # account that has to exist while activation runs (sops-install-secrets: validateOwner() fails on
+  # an unknown name), so this host keeps a static i2pd account even though 26.11 moved the service
+  # to DynamicUser and dropped ids.uids.i2pd ("dynamically allocated as of 2026-08-07"). No override
+  # of DynamicUser is needed for that: nixpkgs' unit names the account in User=/Group=, and systemd
+  # uses a statically allocated user or group of that name instead of allocating one (systemd.exec(5);
+  # dynamic_user_realize() reuses pw_uid/pw_gid and only reaches pick_uid() for an unknown name), so
+  # the daemon still runs as this uid.
   users.users.i2pd = {
     isSystemUser = true;
     group = "i2pd";
@@ -66,8 +66,6 @@ in {
     uid = 150;
   };
   users.groups.i2pd.gid = 150;
-
-  systemd.services.i2pd.serviceConfig.DynamicUser = lib.mkForce false;
 
   # `format = "binary"` is what makes this work at all: sops-nix then decrypts the whole file and
   # writes it out verbatim instead of extracting a string value from a YAML document - necessary,
