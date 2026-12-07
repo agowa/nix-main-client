@@ -107,10 +107,16 @@ Host *
       user = {
         email = "git@frank.fyi";
         name = "Klaus Frank";
-        signingkey = "E21BE845B37D95CBB18375EE2122D9726719FE40";
+        signingkey = "~/.ssh/id_ecdsa";
       };
       init.defaultBranch = "master";
       commit.gpgSign = true;
+      gpg = {
+        format = "ssh";
+        ssh = {
+          allowedSignersFile = "~/.git/allowed_signers";
+        };
+      };
       push = {
         autoSetupRemote = true;
         recurseSubmodules = "on-demand";
