@@ -94,10 +94,7 @@ in
       }
     ];
     openssh.authorizedKeys.keys = [
-      "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIHodj/qhnLC0Mi30toyyP0U3NqGt5/UwhAOJl4fVORam"
-      "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIK+KT+HKGbv01SikaVhvk4ZG8B7e/igvlpKpsEqf90u5"
       "ecdsa-sha2-nistp384 AAAAE2VjZHNhLXNoYTItbmlzdHAzODQAAAAIbmlzdHAzODQAAABhBGL5o6+ly03jlVmOeS3nhg54S/3+8oLYHdA3G9SueqZ7r29BaFgr/UY7S8oITdKld/ZStSqBzL2WWR+rTTEsq7RFScgtx7FT2OiCymednZbnf1aV6c921osLAi8ST8I7sQ==" # YubiKey with USB-A on Keychain
-#      "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJd49OgA6nLFYiiPYsVtQpjeyrfRezZ1aI04NItkDJ+Z eddsa-key-20260403" # Fujitsu siemens mini pc
     ];
     packages = with pkgs; [
 #      kdePackages.kate
