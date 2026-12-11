@@ -58,7 +58,7 @@
 
 #  environment.etc."systemd/system/service.d/60-umask.conf".text = ''
 #    [Service]
-#    UMask=0027
+#    UMask=0026
 #  '';
 
   xdg.portal.xdgOpenUsePortal = true; # Sets environment variable NIXOS_XDG_OPEN_USE_PORTAL to 1 This will make xdg-open use the portal to open programs, which resolves bugs involving programs opening inside FHS envs or with unexpected env vars set from wrappers. See https://github.com/NixOS/nixpkgs/issues/160923 for more info.
