@@ -91,9 +91,10 @@ Host *
     package = pkgs.vim-full;
     defaultEditor = true;
   };
+  programs.ssh.startAgent = true;
   programs.gnupg.agent = {
     enable = true;
-    enableSSHSupport = true;
+    enableSSHSupport = false;
   };
   programs.git = {
     enable = true;
