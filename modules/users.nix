@@ -191,6 +191,7 @@ in
       redumper
       sops
       dig
+      freerdp
 
     ];
   };
