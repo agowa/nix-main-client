@@ -119,6 +119,11 @@ in
     # API key and Newshosting credentials; secrets: sabnzbd/*.
     services.sabnzbd.enable = lib.mkForce false;
 
+    # ArchiveBox. No secret involved, but the image is about a gigabyte and podman would pull it from
+    # Docker Hub while this guest boots - for an archive that has nothing to archive in a throwaway
+    # VM. Delete this line to test it in a VM anyway; the first start then waits for that pull.
+    services.archivebox.enable = lib.mkForce false;
+
     # The UniFi network controller. It is not a service a throwaway VM can exercise (it adopts real
     # access points, listens on a dozen ports and wants gigabytes of RAM), and it drags MongoDB
     # along with it: services.unifi.mongodbPackage defaults to mongodb-7_0, which has no substitute
