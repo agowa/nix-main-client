@@ -530,6 +530,13 @@ in
       # ---------------------------------------------------------------------
       # Egress: privoxy for everything, and nothing else.
       # ---------------------------------------------------------------------
+      # Privoxy rather than the two proxies one would reach for first: HAProxy is a load balancer -
+      # clients cannot point http_proxy at it, so it cannot route a browser's or a downloader's choice
+      # of destination by name. Squid can, but has no SOCKS upstream support (a feature request older
+      # than most distributions), which would leave tor's HTTPTunnelPort and i2pd's HTTP proxy as the
+      # only way to hand them anything - both refuse CONNECT, so every https://<name>.onion would fail.
+      # Privoxy is a forward proxy whose `forward' rules take a destination pattern plus a SOCKS5
+      # upstream, which is exactly this routing, and it caches nothing on the side.
       services.privoxy = mkIf cfg.proxy.enable {
         enable = true;
 

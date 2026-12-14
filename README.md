@@ -205,6 +205,10 @@ by suffix (`modules/archivebox.nix` → `services.privoxy.settings.forward`). SO
 (`socks5t`) is deliberate: it is the only way a `.onion` or `.i2p` name means anything, and unlike tor's HTTP tunnel or
 i2pd's HTTP proxy it also carries `CONNECT`, so an `https://…onion` snapshot is possible.
 
+Privoxy rather than Squid or HAProxy because of that routing: HAProxy is a load balancer and cannot be used as a
+client-side `http_proxy` at all, and Squid has no SOCKS upstream — it would have to hand hidden services to tor's HTTP
+tunnel or i2pd's HTTP proxy, both of which refuse `CONNECT`, so every `https://…onion` snapshot would fail.
+
 Consequences worth knowing: archived pages come from this machine's clearnet address unless they are `.onion`/`.i2p`;
 tor and i2pd must be running (the module warns when either is off); and a tool that ignores proxy variables does not
 silently leak — it fails, because there is no route to fail *through*.
