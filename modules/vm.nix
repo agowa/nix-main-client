@@ -119,9 +119,14 @@ in
     # API key and Newshosting credentials; secrets: sabnzbd/*.
     services.sabnzbd.enable = lib.mkForce false;
 
-    # ArchiveBox. No secret involved, but the image is about a gigabyte and podman would pull it from
-    # Docker Hub while this guest boots - for an archive that has nothing to archive in a throwaway
-    # VM. Delete this line to test it in a VM anyway; the first start then waits for that pull.
+    # ArchiveBox, and with it its container: headless chromium plus the whole pinned python tree is
+    # by far the largest part of this VM's closure, and an archive with nothing to archive does not
+    # need it. Unlike the podman version this needs no registry access - every byte comes out of the
+    # store - so deleting this line really does give a testable ArchiveBox in the guest: boot the VM,
+    # `systemctl start container@archivebox`, then reach it at
+    # services.archivebox.container.localAddress from inside the guest. Set
+    # services.archivebox.container.ephemeral = true while doing that, so an experiment cannot write
+    # anywhere outside its throwaway root filesystem.
     services.archivebox.enable = lib.mkForce false;
 
     # The UniFi network controller. It is not a service a throwaway VM can exercise (it adopts real
