@@ -320,7 +320,17 @@ in {
     enableRootTrustAnchor = true;
     settings = {
       server = {
-        interface = [ "127.0.0.1" "127.0.0.53" "127.0.0.54" "::1" ];
+        # The two lists below replace each other across modules rather than appending, so anything
+        # that wants another listener has to go through networking.hyperlocalDns (modules/dns.nix) -
+        # declaring `settings.server.interface' here again would drop the loopback addresses and take
+        # DNS down for the whole host.
+        interface = [ "127.0.0.1" "127.0.0.53" "127.0.0.54" "::1" ]
+          ++ config.networking.hyperlocalDns.extraInterfaces;
+
+        # Without this the module default (loopback only) is replaced by whatever an extra interface
+        # needs, which would lock the host out of its own resolver - so both live here together.
+        access-control = [ "127.0.0.0/8 allow" "::1/128 allow" ]
+          ++ config.networking.hyperlocalDns.extraAccessControl;
         #interface-automatic = true;
         prefer-ip6 = true;
         msg-cache-size = "1G"; # Default 4m

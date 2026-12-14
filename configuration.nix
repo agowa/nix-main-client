@@ -22,6 +22,7 @@
       ./modules/users.nix
       ./modules/environment.nix
       ./modules/networking.nix
+      ./modules/dns.nix
       ./modules/firewall.nix
       ./modules/sops.nix
       ./modules/programs.nix
