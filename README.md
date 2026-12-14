@@ -93,7 +93,8 @@ The firewall is enabled (`networking.firewall.enable = true`, nftables backend v
 | p2pool over Tor (sidechain P2P + stratum) | the **same** v3 onion service as monerod, with two more ports: <name>.onion:28722 -> 127.0.0.1:37888 and <name>.onion:3333 -> 127.0.0.1:3333. The first is published under 28722 rather than 37888 because that is the constant p2pool puts in its announcements (`DEFAULT_P2P_PORT_ONION` in `src/p2p_server.h`, 28723 for I2P) - mapping it under its local port would advertise an endpoint nothing here answers on. Nothing new is bound on an interface, tor dials into loopback | **No** - none needed; tor connects outwards and its own inbound port is the ORPort 443 row above | hidden service: `modules/tor.nix` (`services.tor.relay.onionServices."monerod".map`); p2pool side: `modules/p2pool.nix`, which also has to *announce* the address for the P2P mapping ever to be used - `--onion-address <address>` (from `secrets/monero.yaml` -> `monero.tor_hostname`) puts its pubkey into every block p2pool finds, which is how peers learn it, and `--socks5 127.0.0.1:9050` + `--socks5-proxy-type tor` is how p2pool reaches other nodes' onions. Both are only set once the identity is pinned (see *Provisioning an onion identity*), and the announcement stays away while `monero.tor_hostname` is still empty |
 | p2pool over I2P (sidechain P2P + stratum) | the **same** I2P destination as monerod, with two more ports: `<b32>.b32.i2p:28723` -> `127.0.0.1:37888` and `<b32>.b32.i2p:3333` -> `127.0.0.1:3333`. The first is published under 28723 rather than 37888 because that is the constant p2pool puts in its I2P announcements (`DEFAULT_P2P_PORT_I2P` in `src/p2p_server.h`, the sibling of Tor's 28722) - and, unlike monerod, p2pool does put a port in its addresses, so this tunnel cannot sit on the destination's default endpoint. Nothing new is bound on an interface, i2pd dials into loopback | **No** - none needed; i2pd connects outwards and its transport ports have the NTCP2/SSU2 rows above | tunnels: `modules/i2pd.nix` (`services.i2pd.serverTunnels."p2pool-p2p"`, `"p2pool-stratum"`); p2pool side: `modules/p2pool.nix`, which has to *announce* the destination for the P2P tunnel ever to be used - `--i2p-address <b32>` (from `secrets/monero.yaml` -> `monero.i2p_hostname`) puts it into every block p2pool finds, and it stays away while that entry is empty. One asymmetry versus Tor: p2pool dials out through a single SOCKS5 proxy whose type is either tor or i2p (`--socks5-proxy-type`, kept at `tor` here), so I2P peers reach this node inbound rather than the other way round |
 | SABnzbd web UI + API | TCP 8085 | `127.0.0.1`, plus `inet_exposure = "none"`. It was **not** listening when this table was checked against `ss` output, despite the service being enabled — check `systemctl status sabnzbd` | **No** – deliberate; reach it through a tunnel: `ssh -L 8085:127.0.0.1:8085 PC-001` | `modules/sabnzbd.nix` |
-| ArchiveBox web UI | TCP 5797 | `127.0.0.1` on the host — podman publishes the container's port as `-p 127.0.0.1:5797:5797`, so nothing from the LAN reaches it (inside the container ArchiveBox binds `0.0.0.0:5797`, which is what a published port needs) | **No** – deliberate, same shape as SABnzbd: `ssh -L 5797:127.0.0.1:5797 PC-001` | `modules/archivebox.nix`; host port = `services.archivebox.port`, the container side is fixed by the image's own `CMD archivebox server --init 0.0.0.0:5797` |
+| ArchiveBox web UI | TCP 5797 | `127.0.0.1`/`::1` on the host — a locally generated DNAT (`services.archivebox.loopbackPublish`) points them at the container's veth address; inside the container ArchiveBox binds `0.0.0.0:5797`, which is what reaching it across that link needs | **No** – deliberate, same shape as SABnzbd: `ssh -L 5797:127.0.0.1:5797 PC-001` | `modules/archivebox.nix`; host port = `services.archivebox.port`, container side = `archivebox server 0.0.0.0:<port>` (its own `BIND_ADDR` default is loopback-only) |
+| Privoxy (ArchiveBox egress) | TCP 8226 | `127.0.0.1`, `::1` and the host's end of `ve-archivebox` only — there is no wildcard listener, and the firewall opens it for that interface alone | **No** – nothing outside this machine can reach it | `modules/archivebox.nix` → `services.archivebox.proxy.port` |
 | LanguageTool server | TCP 8081 | loopback only (`public` left at its default `false`; port is the module default) | No (loopback only) | enable: `modules/services.nix`; address/port: module defaults |
 | systemd-resolved (stub resolver) | UDP + TCP 53 | `127.0.0.53`, also answers on `127.0.0.54` | No (loopback only) | `modules/networking.nix` (`DNSStubListener = true`) |
 | systemd-resolved (mDNS) | UDP 5353 | wildcard socket (`0.0.0.0` and `[::]`) for the multicast groups `224.0.0.251` / `ff02::fb`. The port is **shared with OctoPrint**: both processes hold `UDP-5353` at the same time, which only works because they bind it with `SO_REUSEPORT` | **Partial** – no `allowedUDPPorts` entry (`5353` is commented out); only multicast to the two mDNS groups is accepted, via `extraInputRules` below | responder: `modules/networking.nix`; rules: `modules/firewall.nix` |
@@ -162,44 +163,74 @@ ss -Htulnp                                             # actual sockets and thei
 
 The bind columns were derived from `modules/*.nix` plus the module defaults of the pinned nixpkgs (`nixpkgs/nixos-26.11`) and cross-checked with `nix eval`. For programs that run in the user session — BiglyBT, Steam, aria2 — `ss -Htulnp` on PC-001 is the final word, since their sockets depend on the applications' own settings. The `IPv4 wildcard only`, `dual-stack` and *dynamic* port notes above come from that comparison rather than from the configuration itself.
 
-## ArchiveBox (container)
+## ArchiveBox (NixOS container)
 
 ArchiveBox keeps a browsable local copy of pages you add — HTML, WARC, PDF, screenshot, media — indexed in a
-SQLite database you own. It is configured in `modules/archivebox.nix` and runs as a podman container, because
-nixpkgs no longer packages it (BUGS.md item 36 says why, and what the pin there protects).
+SQLite database you own. It is configured in `modules/archivebox.nix` and runs as a **NixOS container**
+(`systemd-nspawn`, declared under `containers.archivebox`), so the whole environment — the ArchiveBox python tree,
+its extractors, its account, its network — is built from this repository rather than pulled from a registry.
+Why it cannot simply come from nixpkgs is written up in BUGS.md item 36; how it comes from PyPI instead is written
+at the top of `pkgs/archivebox/default.nix`.
 
 | | |
 | --- | --- |
-| Unit / container name | `podman-archivebox.service` → container `archivebox` (`systemctl status podman-archivebox`, `journalctl -u podman-archivebox`) |
-| Image | upstream `archivebox/archivebox`, pinned by digest in `services.archivebox.image`; pulled once (`pull = "missing"`) |
-| Data | `/var/lib/archivebox` on the host, mounted as `/data`: index + every snapshot. Owned by uid/gid 911 (`archivebox`). **This is the archive — back it up.** |
-| Web UI | `http://127.0.0.1:5797` inside the machine only; from elsewhere `ssh -L 5797:127.0.0.1:5797 PC-001`. No firewall exception exists for it and none is needed |
-| CLI on the host | `archivebox`, a wrapper that runs `podman exec` inside the running container (rootful podman, so prefix `sudo`) |
+| Unit / machine | `container@archivebox.service` → machine `archivebox` (`systemctl status container@archivebox`, `journalctl -u container@archivebox`) |
+| Built by | `pkgs/archivebox` — 108 hash-pinned PyPI distributions installed offline into a venv, plus nixpkgs' chromium, yt-dlp, node, git, curl, wget as extractors |
+| Inside | its own NixOS: `archivebox.service`, user `archivebox` (uid assigned by Nix at activation), `/data` bind-mounted from the host |
+| Data | `/var/lib/archivebox` on the host → `/data` in the container: index + every snapshot. **This is the archive — back it up.** Files inside belong to an id Nix picked *inside* the container, so read or tar them as root |
+| Web UI | `http://127.0.0.1:5797` on the host (redirected to the container), i.e. from elsewhere `ssh -L 5797:127.0.0.1:5797 PC-001`. Directly it is `http://fd5c:8a1e:7d34::2:5797` / `http://10.79.0.2:5797`, the container's end of its veth link — no firewall exception exists for those and none is needed |
+| Network | point-to-point veth (`ve-archivebox` ↔ `eth0`), dual-stack by construction: a ULA and an IPv4 address, one each side. Default egress is `proxy-only`: the container's first unit deletes the default route nixos-container installs, so nothing it runs can reach beyond this machine |
+| Names | the host's own Unbound (`modules/services.nix`), extended to answer on the container link through `networking.hyperlocalDns` |
+| Egress proxy | `privoxy.service` on 127.0.0.1 and on the host's end of the veth, port 8226: `*.onion` → tor's SOCKS (9050), `*.i2p` → i2pd's SOCKS (4447), everything else direct from the host |
+| CLI on the host | `archivebox`, a wrapper that `nsenter`s into the running container and runs as its archivebox account (so prefix `sudo`) |
 
 ```bash
-sudo archivebox version                                  # forwards into the container
-echo https://example.com | sudo archivebox add           # archive something
-sudo archivebox manage createsuperuser                   # ArchiveBox has no login until one exists
-sudo podman ps --filter name=archivebox                  # STATUS shows the image's own healthcheck
+sudo systemctl status container@archivebox         # the nspawn unit; -M archivebox for the guest's own units
+sudo archivebox version                            # forwards into the container
+echo https://example.com | sudo archivebox add     # archive something
+sudo archivebox manage createsuperuser             # ArchiveBox has no login until one exists
+journalctl -u privoxy -f                           # every fetch, and which way it was routed
 ```
 
-`archivebox add` goes through the *running* server rather than starting a second container: the SQLite index in
-`/data` belongs to that process, and two writers would fight over it. Archived pages are fetched by the host's
-own network stack — this container does **not** go out through tor or i2pd (modules/tor.nix, modules/i2pd.nix),
-so whatever you archive is requested from this machine's clearnet address.
+`archivebox add` runs inside the *running* container rather than starting a second copy: the SQLite index in `/data`
+belongs to that process, and two writers would fight over it. The first start of an empty `dataDir` initialises a
+collection there (`archivebox init`) and every later one applies migrations (`init --quick`).
 
-Bumping the image means changing the digest on purpose and looking at what it contains first:
+### What leaves the machine, and through where
+
+Everything ArchiveBox fetches is requested by **the host**, through privoxy — the container has no route elsewhere.
+That is what makes hidden services work here without giving the archiver a way to leak: `curl`, `yt-dlp`, chromium and
+python's `requests` all honour the `http_proxy`/`https_proxy` the service sets, and each of those names is then routed
+by suffix (`modules/archivebox.nix` → `services.privoxy.settings.forward`). SOCKS with *remote* resolution
+(`socks5t`) is deliberate: it is the only way a `.onion` or `.i2p` name means anything, and unlike tor's HTTP tunnel or
+i2pd's HTTP proxy it also carries `CONNECT`, so an `https://…onion` snapshot is possible.
+
+Consequences worth knowing: archived pages come from this machine's clearnet address unless they are `.onion`/`.i2p`;
+tor and i2pd must be running (the module warns when either is off); and a tool that ignores proxy variables does not
+silently leak — it fails, because there is no route to fail *through*.
+
+### Changing the version or adding an extractor
+
+The dependency set lives in `pkgs/archivebox/manifest.nix` (generated) and `pkgs/archivebox/lock.txt`. Both are
+rewritten by one command, which resolves against this flake's pinned nixpkgs interpreter:
 
 ```bash
-nix shell nixpkgs#skopeo -c skopeo inspect \
-  --format '{{.Digest}} {{.Created}} {{index .Labels "org.opencontainers.image.revision"}}' \
-  docker://docker.io/archivebox/archivebox:latest
+scripts/archivebox-lock.py                       # re-resolve archivebox at the version already pinned
+scripts/archivebox-lock.py add 'abx-telegram' \  # or add a plugin as its own manifest…
+    -o plugins/archivebox-telegram.nix
 ```
 
-Copy the `sha256:…` into `services.archivebox.image`, then `nixos-rebuild switch`. The new digest is fetched on
-the next container start. ArchiveBox migrates its database on first start after an update, so take a copy of
-`/var/lib/archivebox` before jumping versions.
+Then `nix flake check`, commit, and `nixos-rebuild switch` on PC-001. To move to a new ArchiveBox release, name it:
+`scripts/archivebox-lock.py archivebox==0.9.80` (an explicit `archivebox==…` replaces the pin that is currently
+installed) — but copy `/var/lib/archivebox` first:
+ArchiveBox migrates its index on the first start after an update and does not come back from it.
 
+To check what upstream actually shipped between two versions, read the release before taking it:
+
+```bash
+nix shell nixpkgs#skopeo -c skopeo inspect --format '{{.Labels}}' \
+  docker://docker.io/archivebox/archivebox:latest   # the image's revision label still tracks the git commit
+```
 
 ## Secrets
 
