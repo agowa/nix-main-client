@@ -61,5 +61,16 @@
 #    UMask=0026
 #  '';
 
+  systemd.packages = [
+    (pkgs.runCommand "toplevel-overrides.conf" {
+      preferLocalBuild = true;
+      allowSubstitutes = false;
+    } ''
+      mkdir -p $out/etc/systemd/system/service.d/
+      echo "[Service]" > $out/etc/systemd/system/service.d/60-umask.conf
+      echo "UMask=0026" >> $out/etc/systemd/system/service.d/60-umask.conf
+    '')
+  ];
+
   xdg.portal.xdgOpenUsePortal = true; # Sets environment variable NIXOS_XDG_OPEN_USE_PORTAL to 1 This will make xdg-open use the portal to open programs, which resolves bugs involving programs opening inside FHS envs or with unexpected env vars set from wrappers. See https://github.com/NixOS/nixpkgs/issues/160923 for more info.
 }
